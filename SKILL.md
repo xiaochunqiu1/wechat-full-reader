@@ -1,22 +1,11 @@
 ---
 name: wechat-full-reader
-display_name: "微信全量读取"
-display_name_en: "WeChat Full Reader"
-description: "读取用户本人电脑上自己登录的微信的本地数据，并把内容完整交付：文字、语音转文字、解密后的图片、文件、链接、订阅号推送、朋友圈、待回复检查，工具随技能自带。全程只读：不发送任何消息，不修改或删除微信的文件，不影响聊天里的其他人；技能自带的脚本都在本机运行，不向其他服务器发送数据。用户提到微信或 WeChat 的聊天记录、消息、联系人、会话、未读、语音、图片、搜聊天、最近消息、朋友圈、待回复、谁@我、漏看、漏回、未接来电、群成员、群统计、收藏、搜文件名、搜链接标题、公众号、订阅号、公众号文章时使用。不要改走 IM 连接器或云服务。"
-description_zh: "读取用户本人微信的聊天记录、语音、图片、文件和公众号推送，内容完整交付。只读取，不发送消息，不改动微信的文件。"
-description_en: "Read your own local WeChat chats, voice messages, images, files and official account pushes, with full content delivered. Read-only: no messages are sent and no WeChat files are changed."
-version: 1.0.0
-author: "笑春秋"
-examples_zh:
-  - "最近 24 小时微信里有什么需要我关注或回复的"
-  - "某人刚刚发来的8条60秒语音都说了啥"
-  - "把今天公众号文章的摘要都发给我"
-examples_en:
-  - "What in WeChat from the last 24 hours needs my attention or a reply?"
-  - "What did the eight 60-second voice messages someone just sent say?"
-  - "Send me summaries of today's official account articles"
+description: "读取用户本人电脑上自己登录的微信的本地数据，并把内容完整交付：文字、语音转文字、解密后的图片、文件、链接、订阅号推送、朋友圈、待回复检查，工具随技能自带。全程只读：不发送任何消息，不修改或删除微信的文件，不影响聊天里的其他人；技能自带的脚本都在本机运行，不向其他服务器发送数据。用户提到微信或 WeChat 的聊天记录、消息、联系人、会话、未读、语音、图片、搜聊天、最近消息、朋友圈、待回复、谁@我、漏看、漏回、未接来电、群成员、群统计、收藏、搜文件名、搜链接标题、公众号、订阅号、公众号文章时使用。不要改用即时通讯类的连接器或云服务代替。Reads the user's own local WeChat data on Windows (chats, voice messages, images, files, official account pushes) and delivers the full content."
 license: Apache-2.0
-agent_created: true
+compatibility: "Requires Windows 10 or later with WeChat 4.x installed and logged in, Python 3.10+, and Node.js for voice export. Tested with WeChat 4.2.0.53."
+metadata:
+  author: "笑春秋"
+  version: "1.0.0"
 ---
 
 # 微信全量读取（wechat-full-reader）
@@ -29,9 +18,9 @@ agent_created: true
 
 ## 路径约定
 
-- `<SKILL_DIR>` 指本技能的目录，即加载技能时显示的 Base directory。
+- `<SKILL_DIR>` 指本技能所在的目录，也就是包含 `SKILL.md` 的那一层（`scripts` 文件夹的上一级）。加载技能时环境会给出这个路径（通常标为 Base directory）；没有给出时，在 AI 助手的技能目录里找名为 `wechat-full-reader` 的文件夹。
 - 脚本都在 `<SKILL_DIR>/scripts`，运行前先 `cd` 到这个目录。查询用 `python wx.py`，提取密钥用 `python key_tool.py`。
-- 随技能自带的三个开源工具，源码平铺在 `scripts/` 下，文件名里的 `--` 对应原来的目录。脚本运行时会自动把它们还原到技能目录下的 `.runtime/` 文件夹，不用手动处理。运行依赖和识别模型也都放在这个文件夹里，它可以随时删除，删除后会自动重建。技能目录无法写入时（例如从技能市场安装后目录只读），运行文件改放 `~/.wechat-cli/tools/`。
+- 随技能自带的三个开源工具，源码平铺在 `scripts/` 下，文件名里的 `--` 对应原来的目录。脚本运行时会自动把它们还原到技能目录下的 `.runtime/` 文件夹，不用手动处理。运行依赖和识别模型也都放在这个文件夹里，它可以随时删除，删除后会自动重建。技能目录无法写入时（例如技能由某个平台代为安装、目录只读），运行文件改放 `~/.wechat-cli/tools/`。
 - 用户目录下的 `~/.wechat-cli/`（即 `C:\Users\<用户名>\.wechat-cli\`）存放配置、密钥和归档，Windows 路径是 `%USERPROFILE%\.wechat-cli\`。
 - 查询工具解密后的数据库副本保存在系统临时文件夹的 `wechat_cli_cache` 目录里，是明文，属于用户的隐私数据。
 - 账号1 用 `~/.wechat-cli/config.json`，账号2 用 `~/.wechat-cli/config-wechat2.json`。下文账号参数 `-a 1` / `--account 1` 指定查账号1，`2` 指定查账号2。
@@ -55,7 +44,7 @@ python wx.py setup
 python wx.py --version
 ```
 
-如果提示「微信工具缺少运行依赖」，说明依赖没装上或与当前 Python 版本不匹配，重新执行 `python wx.py setup`。命令失败时如果附带「被安全策略拦截」的提示，先看输出里有没有程序自己的报错，有就是程序自身失败，照常排查。
+如果提示「微信工具缺少运行依赖」，说明依赖没装上或与当前 Python 版本不匹配，重新执行 `python wx.py setup`。有些 AI 助手在命令失败时会附带「被安全策略拦截」之类的提示。先看输出里程序自己的报错：有报错就是程序自身失败，照常排查。
 
 ### 2. 判断是否已经配置
 
@@ -100,7 +89,7 @@ python "<SKILL_DIR>/scripts/key_tool.py" extract --db-dir "<账号的 db_storage
 
 先直接运行。输出「找到 N 个数据库」，并且 `message`、`contact`、`session` 等核心库都是 OK，就成功了。个别不重要的库显示 MISSING 不影响使用。
 
-如果输出里出现「无法打开进程」或提示以管理员身份运行，再请用户用管理员身份重新打开 AI 助手（例如 WorkBuddy）后重试。不要一开始就要求用户这么做。
+如果输出里出现「无法打开进程」或提示以管理员身份运行，再请用户用管理员身份重新运行 AI 助手后重试。不要一开始就要求用户这么做。
 
 第二个账号重复这一步，输出到 `~/.wechat-cli/keys/wechat2.json`。
 
@@ -187,8 +176,8 @@ python media_extract.py archive <1|2> "<聊天对象名>" <源文件>
 
 - 语音一律转成文字交付，不要只报告「有一条语音」。
 - 按运行环境选择转写方式，优先用现成的：
-  1. 当前 Agent 自带语音转写工具时，用它处理导出的 WAV。WorkBuddy 里是 AudioTranscribe。
-  2. 没有自带工具时（例如 Codex、Claude Code），用技能自带的本地转写脚本。它在本机离线运行，依赖只装一次，首次运行会下载识别模型（约 460MB，存到 `.runtime/models/`）：
+  1. 当前 Agent 自带语音转写工具时，用它处理导出的 WAV（例如 WorkBuddy 的 AudioTranscribe）。
+  2. 没有自带工具时，用技能自带的本地转写脚本。它在本机离线运行，依赖只装一次，首次运行会下载识别模型（约 460MB，存到 `.runtime/models/`）：
 
      ```bash
      python "<SKILL_DIR>/scripts/wx.py" setup --transcribe
@@ -202,9 +191,9 @@ python media_extract.py archive <1|2> "<聊天对象名>" <源文件>
 
 ## 看图
 
-- 回答综合问题时用 ViewImage 工具看解密后的图片。主模型不支持看图时，ViewImage 会改用支持看图的模型给出文字描述，照样能读到图片内容。
+- 回答综合问题时，用当前 Agent 的看图工具查看解密后的图片（例如 WorkBuddy 的 ViewImage）。主模型本身不支持看图时，看图工具通常会改用支持看图的模型给出文字描述，照样能读到图片内容；确实读不到时如实告诉用户，不要猜测图片内容，改为把图片文件发给用户。
 - 用户点名要看某张图时，把解密后的图片文件原件发给用户。发文件只是文件操作，与模型能不能看图无关。
-- 很长的图（约 2MB 以上）ViewImage 会报 Image too large，先缩小并分段另存，再逐段查看。
+- 很长的图（约 2MB 以上）看图工具可能无法处理（例如 ViewImage 会报 Image too large），先缩小并分段另存，再逐段查看。
 
 ## 订阅号推送
 

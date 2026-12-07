@@ -2,9 +2,9 @@
 
 # wechat-full-reader（微信全量读取）
 
-这是一个 WorkBuddy 技能。装上之后，你可以让 WorkBuddy 读取这台电脑上你自己的微信数据，并把消息里的内容完整提取出来，不用再回到微信里一条条翻。
+这是一个 Agent 技能。装上之后，可以让 AI 助手读取这台电脑上你自己的微信数据，并把消息里的内容完整提取出来，不用再回到微信里一条条翻。
 
-技能说明采用通用的 SKILL.md 格式，其他能按 SKILL.md 执行的 AI 助手（例如 Codex、Claude Code）也可以照说明使用。
+*English: An Agent Skill that reads your own local WeChat data on Windows and delivers the full content through your AI assistant.*
 
 ## 能做什么
 
@@ -15,11 +15,11 @@
 - 读取订阅号的推送和文章全文
 - 查看朋友圈，检查有哪些消息还没回、谁提到了你、有没有未接来电
 
-## 和同类技能的区别
+## 和同类工具的区别
 
-技能市场里已有基于开源工具 wechat-cli 的微信读取技能，它们的区别主要在三点：
+已有的微信读取方案多基于开源工具 wechat-cli。这个技能和它们的区别主要在三点：
 
-- **工具随技能自带。** 这个技能把需要的工具都打包在内，装好技能就能用，不用再另外寻找和安装命令行工具。
+- **工具随技能自带。** 需要的工具都打包在内，装好技能就能用，不用再另外寻找和安装命令行工具。
 - **能处理文字以外的内容。** 图片解密、语音转文字、订阅号推送读取、朋友圈和待回复检查都包括在内。
 - **密钥提取适配新版微信。** 微信 4.1 以后，wechat-cli 自带的密钥提取方法已经提取不到密钥。这个技能改用开源工具 wcdb-key-tool 提取，在微信 4.2.0.53 上验证可用。
 
@@ -28,33 +28,42 @@
 - Windows 10 或 11
 - 微信 4.x，已登录并保持运行（在微信 4.2.0.53 上验证）
 - Python 3.10 或更高版本
-- 语音转文字需要电脑上有 Node.js，没有时不影响其他功能。在没有自带转写工具的 AI 助手里，首次转写还要下载识别模型（约 460MB）
+- 语音转文字需要电脑上有 Node.js，没有时不影响其他功能。AI 助手没有自带转写功能时，首次转写还要下载识别模型（约 460MB）
 
 ## 安装
 
-**方式一：在 WorkBuddy 里上传技能包**
+1. 下载技能文件夹。从 [Releases](https://github.com/xiaochunqiu1/wechat-full-reader/releases) 下载 zip 并解压，或者执行：
 
-1. 在本仓库的 Releases 页面下载技能包 `wechat-full-reader-1.0.0.zip`。
-2. 打开 WorkBuddy，进入「专家·技能·连接器 → 技能」，点「添加技能 → 上传技能」，选择这个 zip 文件。
+   ```bash
+   git clone https://github.com/xiaochunqiu1/wechat-full-reader.git
+   ```
 
-**方式二：手动放入技能目录**
+2. 把 `wechat-full-reader` 文件夹放进你所用的 AI 助手的技能目录：
 
-把 `wechat-full-reader` 文件夹放到 WorkBuddy 的技能目录 `~/.workbuddy/skills/` 下，然后重新打开 WorkBuddy。
+   | AI 助手 | 技能目录 |
+   |---|---|
+   | Codex | `~/.agents/skills/` |
+   | Claude Code | `~/.claude/skills/` |
+   | WorkBuddy | `~/.workbuddy/skills/`，也可以在技能页通过「添加技能 → 上传技能」直接选择 zip |
+
+   其他支持 Agent Skills 格式的 AI 助手，放进它文档里写明的技能目录即可。
+
+3. 新开一个对话。Codex 和 Claude Code 会自动识别新放的技能，WorkBuddy 需要重新打开。
 
 ## 第一次使用
 
-新建一个任务，对 WorkBuddy 说：
+对 AI 助手说：
 
 > 读取我的微信最近的消息
 
-WorkBuddy 会按技能里的说明完成首次配置：安装运行依赖、找到微信数据目录、提取数据库密钥、写入配置。配置只需要做一次，之后直接提问即可，例如：
+AI 助手会按技能里的说明完成首次配置：安装运行依赖、找到微信数据目录、提取数据库密钥、写入配置。配置只需要做一次，之后直接提问即可，例如：
 
 - 微信最近 24 小时有什么需要我回复和办理的
 - 把某某最近发来的语音转成文字
 - 看看某个人今天发来的图片是什么内容
 - 最近的公众号文章有哪些
 
-首次配置时提取密钥需要微信处于登录状态。个别电脑上这一步需要用管理员身份运行 WorkBuddy，遇到时 WorkBuddy 会提示你。
+首次配置时提取密钥需要微信处于登录状态。个别电脑上这一步需要用管理员身份运行 AI 助手，遇到时 AI 助手会提示你。
 
 ## 隐私说明
 

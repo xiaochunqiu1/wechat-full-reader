@@ -1,6 +1,6 @@
 """把装在工具目录旁 pydeps/ 里的第三方依赖加进模块搜索路径。
 
-依赖不装进 Python 自身：WorkBuddy 升级会换掉内置 Python，装在里面的依赖会一起丢失。
+依赖不装进 AI 助手自带的 Python：它升级时会换掉内置的 Python，装在里面的依赖会一起丢失。
 """
 import os as _os
 import sys as _sys
