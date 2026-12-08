@@ -27,16 +27,18 @@
 
 - Windows 10 或 11
 - 微信 4.x，已登录并保持运行（在微信 4.2.0.53 上验证）
-- Python 3.10 或更高版本
+- Python 3.10 或更高版本（在 3.12 和 3.13 上验证过）。`python` 命令不可用时，把命令里的 `python` 换成 `py`
 - 语音转文字需要电脑上有 Node.js，没有时不影响其他功能。AI 助手没有自带转写功能时，首次转写还要下载识别模型（约 460MB）
 
 ## 安装
 
-1. 下载技能文件夹。从 [Releases](https://github.com/xiaochunqiu1/wechat-full-reader/releases) 下载 zip 并解压，或者执行：
+1. 下载技能文件夹。从 [Releases](https://github.com/xiaochunqiu1/wechat-full-reader/releases) 下载 zip 并解压，得到 `wechat-full-reader` 文件夹；或者执行：
 
    ```bash
    git clone https://github.com/xiaochunqiu1/wechat-full-reader.git
    ```
+
+   如果是在仓库首页点「Code → Download ZIP」下载的，解压后的文件夹名是 `wechat-full-reader-main`，先改名为 `wechat-full-reader`。文件夹名要和技能名一致。
 
 2. 把 `wechat-full-reader` 文件夹放进你所用的 AI 助手的技能目录：
 
@@ -44,7 +46,7 @@
    |---|---|
    | Codex | `~/.agents/skills/` |
    | Claude Code | `~/.claude/skills/` |
-   | WorkBuddy | `~/.workbuddy/skills/`，也可以在技能页通过「添加技能 → 上传技能」直接选择 zip |
+   | WorkBuddy | `~/.workbuddy/skills/`。也可以在技能页通过「添加技能 → 上传技能」选择 zip，上传没有成功时改用手动放入的方式 |
 
    其他支持 Agent Skills 格式的 AI 助手，放进它文档里写明的技能目录即可。
 

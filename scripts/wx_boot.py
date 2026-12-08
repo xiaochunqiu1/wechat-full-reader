@@ -2,17 +2,23 @@
 # -*- coding: utf-8 -*-
 """把技能包里平铺存放的工具源码还原成正常的目录结构。
 
-开放平台要求技能包最多两层目录，所以工具的源码以平铺的方式放在 scripts/ 下，
-文件名用「--」代替原来的目录分隔，例如
+为了让技能包保持「根目录 / 一级文件夹 / 文件」的两层结构，随技能自带的三个开源工具
+以平铺的方式放在 scripts/ 下，文件名用「--」代替原来的目录分隔，例如
 wechat-cli--wechat_cli--core--config.py 对应 wechat-cli/wechat_cli/core/config.py。
 
 运行文件统一放在技能目录下的 .runtime/ 里：首次运行时把源码复制到这里，
-运行依赖也装在这里。技能目录不可写时，改用用户目录下的 ~/.wechat-cli/tools/。
+运行依赖和识别模型也装在这里。技能目录不可写时，改用用户目录下的 ~/.wechat-cli/tools/。
 各入口脚本先 import wx_boot，再导入工具。两个工具的目录都会加入模块搜索路径。
 """
 import os
 import shutil
 import sys
+
+if os.name != "nt":
+    sys.exit("这个技能只支持 Windows。")
+if sys.version_info < (3, 10):
+    sys.exit("需要 Python 3.10 或更高版本，当前是 %d.%d。请安装新版 Python 后重试。"
+             % (sys.version_info[0], sys.version_info[1]))
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 

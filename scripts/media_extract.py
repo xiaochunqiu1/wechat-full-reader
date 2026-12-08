@@ -254,6 +254,9 @@ def decode_silk(silk_path, wav_path):
     script = os.path.join(SILK_TOOL, "silk2wav.js")
     if not os.path.exists(script):
         return {"ok": False, "error": "silk2wav.js不存在: " + script}
+    if shutil.which("node") is None:
+        return {"ok": False, "error": "没有找到 node 命令。导出语音需要电脑上安装 Node.js"
+                                      "（https://nodejs.org），不影响其他功能"}
     r = subprocess.run(["node", script, silk_path, wav_path],
                        capture_output=True, timeout=60)
     txt = (r.stdout or b"").decode("utf-8", "replace").strip()
