@@ -155,8 +155,12 @@ def main():
         sys.stderr.write("缺少语音识别组件 faster-whisper，按 SKILL.md「语音转文字」一节的命令安装\n")
         return 2
 
-    if a.download_only:                             # 子进程：只负责下载
-        _load(a, offline=False)
+    if a.download_only:                             # 子进程：只负责下载，出错时只报告原因，不打印整段报错
+        try:
+            _load(a, offline=False)
+        except Exception as e:
+            sys.stderr.write("下载出错了：%s\n" % str(e).strip()[:300])
+            return 1
         return 0
 
     repo_dir = os.path.join(a.model_dir, "models--Systran--faster-whisper-" + a.model)
