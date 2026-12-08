@@ -13,6 +13,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import time
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -21,6 +22,8 @@ import wechat_cli  # noqa: F401,E402  把运行依赖目录加进模块搜索路
 
 OFFICIAL = "https://huggingface.co"
 MIRROR = "https://hf-mirror.com"
+DOWNLOAD_TIMEOUT = 3 * 60 * 60     # 联网下载或补齐识别模型时，最多等待的秒数
+STALL_TIMEOUT = 180                # 模型文件夹的大小连续这么多秒没有增长，就认为下载停滞了
 
 
 def _reachable(url):
@@ -31,29 +34,81 @@ def _reachable(url):
         return False
 
 
-DOWNLOAD_TIMEOUT = 30 * 60        # 联网下载或补齐识别模型时，最多等待的秒数
+def _folder_size(path):
+    total = 0
+    for root, _dirs, names in os.walk(path):
+        for name in names:
+            try:
+                total += os.path.getsize(os.path.join(root, name))
+            except OSError:
+                pass
+    return total
 
 
-def _wait(func, seconds):
-    """执行 func 并等待结果。超过 seconds 秒还没有结束时不再等待，直接报错。"""
-    import threading
+def _load(a, offline):
+    from faster_whisper import WhisperModel
+    return WhisperModel(a.model, device="cpu", compute_type="int8", download_root=a.model_dir,
+                        local_files_only=offline)
 
-    box = {}
 
-    def worker():
+def _supervise(a, endpoint):
+    """让子进程从 endpoint 下载识别模型，本进程盯着进度。返回 (是否成功, 失败原因)。
+
+    下载放在子进程里做，是因为下载地址必须在识别库加载之前指定，同一个进程里改了不生效；
+    这样做之后，发现下载停滞也可以直接结束子进程，换一个地址重来。
+    """
+    env = dict(os.environ, HF_ENDPOINT=endpoint)
+    child = subprocess.Popen(
+        [sys.executable, os.path.abspath(__file__), a.audio, "--model", a.model, "--language", a.language,
+         "--model-dir", a.model_dir, "--download-only"], env=env)
+    started = time.time()
+    last, grew_at = _folder_size(a.model_dir), started
+    while True:
         try:
-            box["result"] = func()
-        except Exception as e:
-            box["error"] = e
+            code = child.wait(timeout=10)
+            return code == 0, ("" if code == 0 else "下载没有完成，原因见上面的报错")
+        except subprocess.TimeoutExpired:
+            pass
+        now = time.time()
+        if now - started >= DOWNLOAD_TIMEOUT:
+            child.kill()
+            child.wait()
+            return False, "下载用时超过 %d 小时" % (DOWNLOAD_TIMEOUT // 3600)
+        size = _folder_size(a.model_dir)
+        if size > last:
+            last, grew_at = size, now
+        elif now - grew_at >= STALL_TIMEOUT:
+            child.kill()
+            child.wait()
+            return False, "下载停滞，%d 分钟内没有收到新的数据" % (STALL_TIMEOUT // 60)
 
-    t = threading.Thread(target=worker, daemon=True)
-    t.start()
-    t.join(seconds)
-    if t.is_alive():
-        raise RuntimeError("等待超过 %d 分钟，网络可能太慢或中途断开" % (seconds // 60))
-    if "error" in box:
-        raise box["error"]
-    return box["result"]
+
+def _download(a, repo_dir):
+    """下载或补齐识别模型。按顺序尝试下载地址，一个地址失败或停滞就换下一个。成功返回 0。"""
+    if "HF_ENDPOINT" in os.environ:                 # 运行环境自己指定了下载地址时照用，不再切换
+        endpoints = [os.environ["HF_ENDPOINT"]]
+    elif _reachable(OFFICIAL):
+        endpoints = [OFFICIAL, MIRROR]
+    else:
+        sys.stderr.write("官方下载地址连不上，改用国内镜像下载识别模型\n")
+        endpoints = [MIRROR, OFFICIAL]
+    errors = []
+    for endpoint in endpoints:
+        if not _reachable(endpoint):
+            errors.append("连不上下载地址 " + endpoint)
+            continue
+        sys.stderr.write("开始下载识别模型，只需要下载这一次\n")
+        ok, reason = _supervise(a, endpoint)
+        if ok:
+            return 0
+        errors.append("%s：%s" % (endpoint, reason))
+        sys.stderr.write("这个地址没有下载成功，换一个地址再试\n")
+    sys.stderr.write("识别模型下载失败，请检查网络后重试。\n")
+    for item in errors:
+        sys.stderr.write("  " + item + "\n")
+    if os.path.isdir(repo_dir):
+        sys.stderr.write("模型可能没有下载完整，可以删除这个文件夹后重试: %s\n" % repo_dir)
+    return 3
 
 
 def load_wav_16k(path):
@@ -88,6 +143,7 @@ def main():
     ap.add_argument("--language", default="zh", help="语言，默认 zh（普通话），写 auto 为自动识别")
     ap.add_argument("--model-dir", default=os.path.join(wx_boot.TOOLS, "models"),
                     help="识别模型的存放目录，默认在运行目录下的 models/")
+    ap.add_argument("--download-only", action="store_true", help="（内部使用）只下载识别模型，不做转写")
     a = ap.parse_args()
     if not os.path.isfile(a.audio):
         sys.stderr.write("找不到音频文件: %s\n" % a.audio)
@@ -99,41 +155,27 @@ def main():
         sys.stderr.write("缺少语音识别组件 faster-whisper，按 SKILL.md「语音转文字」一节的命令安装\n")
         return 2
 
-    from faster_whisper import WhisperModel
-
-    def load(offline):
-        return WhisperModel(a.model, device="cpu", compute_type="int8", download_root=a.model_dir,
-                            local_files_only=offline)
+    if a.download_only:                             # 子进程：只负责下载
+        _load(a, offline=False)
+        return 0
 
     repo_dir = os.path.join(a.model_dir, "models--Systran--faster-whisper-" + a.model)
-    user_set = "HF_ENDPOINT" in os.environ        # 运行环境自己指定了下载地址时照用，不再切换
-    try:
-        model = None
-        if os.path.isdir(repo_dir):
-            try:
-                model = load(True)
-            except Exception:
-                sys.stderr.write("本地的识别模型不完整，联网补齐\n")
-        if model is None:
-            endpoint = os.environ.get("HF_ENDPOINT")
-            if endpoint is None:
-                endpoint = OFFICIAL if _reachable(OFFICIAL) else MIRROR
-                if endpoint == MIRROR:
-                    sys.stderr.write("官方下载地址连不上，改用国内镜像下载识别模型\n")
-                os.environ["HF_ENDPOINT"] = endpoint       # 必须在加载识别库之前设置
-            if not _reachable(endpoint):
-                raise RuntimeError("连不上下载地址 " + endpoint)
-            model = _wait(lambda: load(False), DOWNLOAD_TIMEOUT)
-    except Exception as e:
-        if not user_set and "WX_TRANSCRIBE_RETRY" not in os.environ:
-            # 这个地址没有成功：换另一个地址，在新进程里从头再试一次
-            os.environ["HF_ENDPOINT"] = MIRROR if os.environ.get("HF_ENDPOINT") == OFFICIAL else OFFICIAL
-            os.environ["WX_TRANSCRIBE_RETRY"] = "1"
-            sys.exit(subprocess.call([sys.executable] + sys.argv))
-        sys.stderr.write("识别模型加载失败，请检查网络后重试。\n  %s\n" % str(e).strip()[:300])
-        if os.path.isdir(repo_dir):
+    model = None
+    if os.path.isdir(repo_dir):                     # 模型已经在本地：先按离线方式加载，不联网
+        try:
+            model = _load(a, offline=True)
+        except Exception:
+            sys.stderr.write("本地的识别模型不完整，联网补齐\n")
+    if model is None:
+        code = _download(a, repo_dir)
+        if code:
+            return code
+        try:
+            model = _load(a, offline=True)
+        except Exception as e:
+            sys.stderr.write("识别模型加载失败：%s\n" % str(e).strip()[:300])
             sys.stderr.write("模型可能没有下载完整，可以删除这个文件夹后重试: %s\n" % repo_dir)
-        return 3
+            return 3
     segments, _info = model.transcribe(load_wav_16k(a.audio), language=None if a.language == "auto" else a.language,
                                        beam_size=5, initial_prompt="以下是普通话的句子。")
     print("\n".join(s.text.strip() for s in segments if s.text.strip()))
