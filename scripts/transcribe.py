@@ -143,7 +143,7 @@ def main():
     ap.add_argument("--language", default="zh", help="语言，默认 zh（普通话），写 auto 为自动识别")
     ap.add_argument("--model-dir", default=os.path.join(wx_boot.TOOLS, "models"),
                     help="识别模型的存放目录，默认在运行目录下的 models/")
-    ap.add_argument("--download-only", action="store_true", help="（内部使用）只下载识别模型，不做转写")
+    ap.add_argument("--download-only", action="store_true", help=argparse.SUPPRESS)   # 内部使用
     a = ap.parse_args()
     if not os.path.isfile(a.audio):
         sys.stderr.write("找不到音频文件: %s\n" % a.audio)
