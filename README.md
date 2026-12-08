@@ -84,7 +84,8 @@ wechat-full-reader/
 │   ├── key_tool.py        提取数据库密钥
 │   ├── media_extract.py   图片解密、语音导出、媒体定位、归档
 │   ├── transcribe.py      本地语音转文字
-│   ├── wechat_ext.py      朋友圈、待回复检查、增强搜索
+│   ├── wechat_ext.py      待回复检查、增强搜索，以及朋友圈功能的入口
+│   ├── moments_ext.py     朋友圈
 │   ├── sub_mem.py         订阅号推送读取
 │   └── 其余文件           开源工具的源码，文件名里的 -- 表示原来的目录
 ├── references/            原理与排错参考

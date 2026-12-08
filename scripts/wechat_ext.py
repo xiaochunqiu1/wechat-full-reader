@@ -1,15 +1,17 @@
-"""微信本地数据扩展查询（只读）：朋友圈 / 待回复检查 / 增强搜索。
+"""微信本地数据扩展查询（只读）：待回复检查 / 增强搜索，朋友圈在 moments_ext.py 里。
 
-补 wechat-cli 上游没有的三样：
-  moments     朋友圈（sns.db）
+只读取使用者本人登录的微信在这台电脑上产生的数据，不发送消息，不改动微信的文件。
+
+补 wechat-cli 上游没有的功能：
   pending     待回复检查：对方发完我没回、群里 @我 / 引用我 / @所有人、未接来电
   search-ext  增强搜索：能搜到压缩存储的内容、文件名、链接标题与摘要
               （上游 search 直接对库里的原始内容做匹配，压缩存储的长文本、文件名、链接标题都匹配不到）
+  moments     朋友圈，实现在 moments_ext.py；技能包不带那个文件时，这个子命令只给出提示
 
 用法（在 wechat-cli 目录下）：
-  python wechat_ext.py moments --account 1 [--name 昵称] [--since 2026-11-01] [--until 2026-11-20] [--query 关键词] [--limit 30]
   python wechat_ext.py pending --account 1 [--since 48h] [--pending-days 7]
   python wechat_ext.py search-ext "关键词" --account 1 [--chat 名称] [--type file|link|text|...] [--since 2026-11-01] [--limit 20]
+  python wechat_ext.py moments --account 1 [--name 昵称] [--since 2026-11-01] [--until 2026-11-20] [--query 关键词] [--limit 30]
 --format json|text（默认 json）；--account 1|2（默认 1）。
 """
 import argparse, hashlib, json, os, re, sqlite3, sys, time
@@ -28,7 +30,7 @@ from wechat_cli.core.messages import (MSG_TYPE_FILTERS, MSG_TYPE_NAMES, format_m
 
 ACCOUNT_CONFIG = {"1": os.path.expanduser("~/.wechat-cli/config.json"),
                   "2": os.path.expanduser("~/.wechat-cli/config-wechat2.json")}
-# 不算「有人在等我回」的会话：系统号；公众号/服务号的推送另走 sub_mem.py 或 history
+# 不算「有人在等我回」的会话：系统号；公众号/服务号发来的是单向通知，不算有人在等回复
 NON_PERSON_PREFIX = ("gh_",)
 NON_PERSON = {"brandsessionholder", "brandsessionholder", "newsapp", "weixin", "filehelper", "fmessage", "medianote", "floatbottle",
               "qmessage", "tmessage", "qqmail", "massivehelper", "weixinreminder", "officialaccounts", "subscribe_broadcast",
@@ -142,63 +144,12 @@ def _tables(conn):
 # ---------- 朋友圈 ----------
 
 def cmd_moments(app, a):
-    path = app.cache.get(os.path.join("sns", "sns.db"))
-    if not path:
-        raise SystemExit("无法解密 sns.db（朋友圈库）")
-    names = get_contact_names(app.cache, app.decrypted_dir)
-    since = parse_time_value(a.since, "--since") if a.since else None
-    until = parse_time_value(a.until, "--until", is_end=True) if a.until else None
-    conn = sqlite3.connect(path); conn.text_factory = bytes
-    out = []
-    for user, content in conn.execute("SELECT user_name, content FROM SnsTimeLine"):
-        root = _xml(_text(content))
-        tl = root.find(".//TimelineObject") if root is not None else None
-        if tl is None:
-            continue
-        user = _text(user); ct = int(tl.findtext("createTime") or 0)
-        if (since and ct < since) or (until and ct > until):
-            continue
-        le = root.find(".//LocalExtraInfo")
-        item = {"time": ct, "time_str": _str(ct), "username": user,
-                "author": (le.findtext("nickname") if le is not None else "") or names.get(user) or user,
-                "text": (tl.findtext("contentDesc") or "").strip(), "images": [], "videos": [], "link": None}
-        co = tl.find("ContentObject")
-        if co is not None:
-            url = (co.findtext("contentUrl") or "").strip()
-            title = (co.findtext("title") or "").strip()
-            if url and not title.startswith(("微信小视频", "当前微信版本不支持")):    # 视频类动态带的是占位标题，不算文章
-                item["link"] = {"title": title, "desc": (co.findtext("description") or "").strip(), "url": url}
-            for m in co.iter("media"):
-                u = (m.findtext("url") or "").strip()
-                if u:
-                    item["videos" if (m.findtext("type") or "").strip() != "2" else "images"].append(u)
-        if le is not None:
-            def people(node):
-                return [{"name": (u.findtext("nickname") or "").strip() or names.get(_text(u.findtext("username")) or "") or _text(u.findtext("username")),
-                         "content": (u.findtext("content") or "").strip()} for u in node] if node is not None else []
-            item["likes"] = [p["name"] for p in people(le.find("like_user_list"))]
-            item["comments"] = [p for p in people(le.find("comment_user_list")) if p["content"]]
-        out.append(item)
-    conn.close()
-    out.sort(key=lambda x: -x["time"])
-    total = len(out)
-    if a.name:
-        out = [x for x in out if a.name in x["author"]]
-    if a.query:
-        out = [x for x in out if a.query in x["text"] or (x["link"] and (a.query in x["link"]["title"] or a.query in x["link"]["desc"]))]
-    rows = out[:a.limit]
-    if a.format == "text":
-        lines = ["朋友圈：共 %d 条，符合条件 %d 条，显示 %d 条" % (total, len(out), len(rows))]
-        for x in rows:
-            tag = ""
-            if x["images"]: tag += " [图片×%d]" % len(x["images"])
-            if x["videos"]: tag += " [视频×%d]" % len(x["videos"])
-            if x["link"]: tag += " [文章: %s]" % x["link"]["title"]
-            lines.append("%s | %s | %s%s%s" % (x["time_str"], x["author"], re.sub(r"\s+", " ", x["text"])[:60], tag,
-                         ("  💬%d" % len(x["comments"]) if x["comments"] else "") + ("  👍%d" % len(x["likes"]) if x["likes"] else "")))
-        print("\n".join(lines))
-    else:
-        print(json.dumps({"total": total, "matched": len(out), "returned": len(rows), "items": rows}, ensure_ascii=False, indent=1))
+    """朋友圈功能的实现在 moments_ext.py 里；技能包不带那个文件时，这个子命令只给出提示。"""
+    try:
+        import moments_ext
+    except ImportError:
+        raise SystemExit("这个版本的技能不含朋友圈功能")
+    moments_ext.cmd_moments(app, a)
 
 
 # ---------- 待回复检查 ----------

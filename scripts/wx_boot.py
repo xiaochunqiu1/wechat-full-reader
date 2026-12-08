@@ -8,7 +8,7 @@ wechat-cli--wechat_cli--core--config.py 对应 wechat-cli/wechat_cli/core/config
 
 运行文件统一放在技能目录下的 .runtime/ 里：首次运行时把源码复制到这里，
 运行依赖也装在这里。技能目录不可写时，改用用户目录下的 ~/.wechat-cli/tools/。
-各入口脚本先 import wx_boot，再导入工具。
+各入口脚本先 import wx_boot，再导入工具。两个工具的目录都会加入模块搜索路径。
 """
 import os
 import shutil
@@ -51,7 +51,7 @@ def _same(a, b):
 
 
 def prepare():
-    """按需把源码复制到运行目录，再把 wechat-cli 加入模块搜索路径。"""
+    """按需把源码复制到运行目录，再把两个工具的目录加入模块搜索路径。"""
     for flat in sorted(os.listdir(HERE)):
         if "--" not in flat or not os.path.isfile(os.path.join(HERE, flat)):
             continue
@@ -63,9 +63,10 @@ def prepare():
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copyfile(src, dst + ".tmp")
         os.replace(dst + ".tmp", dst)
-    cli = os.path.join(TOOLS, "wechat-cli")
-    if cli not in sys.path:
-        sys.path.insert(0, cli)
+    for tool in ("wechat-cli", "wcdb-key-tool"):      # 两个工具的目录都加入模块搜索路径
+        path = os.path.join(TOOLS, tool)
+        if path not in sys.path:
+            sys.path.insert(0, path)
 
 
 prepare()

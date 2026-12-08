@@ -10,7 +10,7 @@
 - 用途：解密本地微信数据库，查询聊天记录、联系人、会话等
 - 许可：Apache License 2.0
 - 许可全文：`scripts/wechat-cli--LICENSE`
-- 说明：该项目基于 wechat-decrypt（https://github.com/ylytdeng/wechat-decrypt）开发。本技能在其源码基础上只改了一处（`wechat_cli/__init__.py` 增加了运行依赖目录的自动加载），并在 `scripts/` 下加入了 `media_extract.py`、`wechat_ext.py`、`sub_mem.py`、`transcribe.py`、`test_wechat_ext.py` 五个脚本。
+- 说明：该项目基于 wechat-decrypt（https://github.com/ylytdeng/wechat-decrypt）开发。本技能在其源码基础上只改了一处（`wechat_cli/__init__.py` 增加了运行依赖目录的自动加载），并在 `scripts/` 下加入了自写的入口和功能脚本（如 `media_extract.py`、`wechat_ext.py`、`transcribe.py`）。
 
 ## wcdb-key-tool
 
